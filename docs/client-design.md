@@ -230,6 +230,13 @@ $env:TEMP="$PWD\.pytest-tmp"; $env:TMP=$env:TEMP
   --request '{"type":"getTaskList","id":"srv-1","data":{}}'
 ```
 
+`--duration` 可以让服务端到时自动退出（`300`、`300s`、`5m`、`1h` 都支持）：
+
+```powershell
+# 持续运行 5 分钟后自动停止
+.venv\Scripts\python.exe tools\fake_ws_server.py --port 9001 --push-ms 2000 --duration 5m
+```
+
 ### 11.2 完整演示
 
 终端 1（服务端，任选上面一个）：
