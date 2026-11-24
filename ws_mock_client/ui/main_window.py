@@ -293,7 +293,29 @@ class MainWindow(QMainWindow):
                 self._message_panel.set_url("")
 
     # -- items -------------------------------------------------------------
+    def _ensure_workspace(self) -> bool:
+        """Ask the user to create/open a workspace when none is active."""
+        if self.controller.opened:
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle("需要工作区")
+        box.setText("请先新建或打开工作区，再创建测试项。")
+        new_button = box.addButton("新建工作区", QMessageBox.ButtonRole.AcceptRole)
+        open_button = box.addButton("打开工作区", QMessageBox.ButtonRole.ActionRole)
+        box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(new_button)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is new_button:
+            self._new_workspace()
+        elif clicked is open_button:
+            self._open_workspace()
+        return self.controller.opened
+
     def _create_item(self, kind: str) -> None:
+        if not self._ensure_workspace():
+            return
         dialog = ItemDialog(kind, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return

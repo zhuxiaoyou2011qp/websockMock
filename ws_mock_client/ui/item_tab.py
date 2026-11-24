@@ -127,7 +127,10 @@ class ItemTab(QWidget):
 
     def set_actions_enabled(self, enabled: bool) -> None:
         """Keep tab switching enabled even without a workspace; only item actions are gated."""
-        for widget in (self.add_button, self.send_button, self.refresh_button, self.delete_button):
+        # + 新建始终可点：没有工作区时由 MainWindow 先提示新建/打开工作区
+        self.add_button.setEnabled(True)
+        self.add_button.setToolTip("" if enabled else "请先新建或打开工作区")
+        for widget in (self.send_button, self.refresh_button, self.delete_button):
             widget.setEnabled(enabled)
         if hasattr(self, "auto_reply_box"):
             self.auto_reply_box.setEnabled(enabled)

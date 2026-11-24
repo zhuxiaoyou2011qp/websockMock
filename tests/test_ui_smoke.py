@@ -1,6 +1,6 @@
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtWidgets import QApplication, QDialog
 
 from ws_mock_client.config import AppSettings
 from ws_mock_client.controller import AppController
@@ -59,8 +59,10 @@ def test_tabs_switch_by_click_without_workspace(qtbot):
     qtbot.wait(50)
 
     assert window._tabs.isEnabled()
-    # 没有工作区时条目操作按钮禁用，但 Tab 仍可切换
-    assert not window._tab_map["sender"].add_button.isEnabled()
+    # 没有工作区时条目操作按钮禁用，但 Tab 和 + 新建仍可用
+    assert window._tab_map["sender"].add_button.isEnabled()
+    assert "工作区" in window._tab_map["sender"].add_button.toolTip()
+    assert not window._tab_map["sender"].send_button.isEnabled()
 
     bar = window._tabs.tabBar()
     QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(2).center())
@@ -87,6 +89,76 @@ def test_tabs_switch_with_workspace_enables_actions(qtbot, tmp_path):
     QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(2).center())
     assert window._tabs.currentIndex() == 2
     assert window._tab_map["timer"].model.rowCount() == 0
+    window.close()
+
+
+def test_add_button_click_emits_without_workspace(qtbot, monkeypatch):
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.wait(30)
+    # 避免真正弹出“需要工作区”模态框
+    monkeypatch.setattr(window, "_ensure_workspace", lambda: False)
+
+    tab = window._tab_map["reply"]
+    spy = QSignalSpy(tab.createRequested)
+    QTest.mouseClick(tab.add_button, Qt.MouseButton.LeftButton)
+    assert spy.count() == 1
+    assert spy.at(0)[0] == "reply"
+    window.close()
+
+
+def test_add_button_click_creates_item(qtbot, tmp_path, monkeypatch):
+    class _FakeItemDialog:
+        def __init__(self, kind, parent=None, **kwargs):
+            self._kind = kind
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def payload(self):
+            return {"type": f"{self._kind}Item", "data": {}}
+
+        def filename(self):
+            return f"{self._kind}.json"
+
+        def meta(self):
+            return {}
+
+    monkeypatch.setattr(main_window_module, "ItemDialog", _FakeItemDialog)
+    controller = AppController()
+    assert controller.create_workspace(tmp_path, "ws")
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.wait(30)
+
+    QTest.mouseClick(window._tab_map["sender"].add_button, Qt.MouseButton.LeftButton)
+    qtbot.wait(30)
+    path = tmp_path / "ws" / "sender" / "sender.json"
+    assert path.is_file()
+    window.close()
+
+
+def test_add_without_workspace_shows_prompt(qtbot):
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.wait(30)
+
+    seen: list[str | None] = []
+
+    def close_prompt() -> None:
+        modal = QApplication.activeModalWidget()
+        seen.append(type(modal).__name__ if modal else None)
+        if modal is not None:
+            modal.reject()
+
+    QTimer.singleShot(100, close_prompt)
+    window._create_item("sender")
+    assert seen == ["QMessageBox"]
     window.close()
 
 
