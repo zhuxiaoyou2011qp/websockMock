@@ -5,6 +5,7 @@ from ws_mock_client.controller import AppController
 from ws_mock_client.services.workspace import ConnectionSettings
 from ws_mock_client.ui import main_window as main_window_module
 from ws_mock_client.ui.main_window import MainWindow
+from tests.support.fake_server import FakeServer
 
 
 def test_main_window_smoke(qtbot, tmp_path):
@@ -67,6 +68,8 @@ def test_settings_can_be_set_before_workspace(qtbot, monkeypatch):
 
     assert window.settings_action.isEnabled()
     assert window._settings_button.isEnabled()
+    assert window.connect_action.isEnabled()
+    assert window._connect_button.isEnabled()
 
     monkeypatch.setattr(main_window_module, "SettingsDialog", _FakeSettingsDialog)
     window._edit_settings()
@@ -89,3 +92,59 @@ def test_new_workspace_inherits_default_connection(qtbot, tmp_path):
         assert controller.connection_settings().path == "/ws"
     finally:
         controller.shutdown()
+
+
+def test_connect_action_connects_without_workspace(qtbot):
+    server = FakeServer(echo=False)
+    default = ConnectionSettings(
+        host="127.0.0.1", port=server.port, auto_reconnect=False, heartbeat_ms=0
+    )
+    AppSettings().set_default_connection(default.to_dict())
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    try:
+        with qtbot.waitSignal(
+            controller.stateChanged, timeout=5000, check_params_cb=lambda state: state == "CONNECTED"
+        ):
+            window.connect_action.trigger()
+        qtbot.waitUntil(lambda: bool(server.clients), timeout=3000)
+        assert controller.ws.is_connected
+    finally:
+        controller.ws.disconnect_from()
+        server.close()
+        window.close()
+
+
+def test_connect_action_opens_settings_when_no_target(qtbot, monkeypatch):
+    server = FakeServer(echo=False)
+    AppSettings().set_default_connection({})
+
+    class _Dialog:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def values(self):
+            return ConnectionSettings(
+                host="127.0.0.1", port=server.port, auto_reconnect=False, heartbeat_ms=0
+            )
+
+    monkeypatch.setattr(main_window_module, "SettingsDialog", _Dialog)
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    try:
+        with qtbot.waitSignal(
+            controller.stateChanged, timeout=5000, check_params_cb=lambda state: state == "CONNECTED"
+        ):
+            window.connect_action.trigger()
+        assert controller.ws.is_connected
+        saved = AppSettings().default_connection()
+        assert saved["port"] == server.port
+    finally:
+        controller.ws.disconnect_from()
+        server.close()
+        window.close()

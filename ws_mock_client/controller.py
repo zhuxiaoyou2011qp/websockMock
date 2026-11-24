@@ -89,6 +89,8 @@ class AppController(QObject):
     def open_workspace(self, root: str | Path) -> bool:
         settings_path = Path(root).expanduser() / "workspace.json"
         had_settings = settings_path.exists()
+        was_connected = self.ws.is_connected
+        old_url = self.ws.url
         try:
             self._before_workspace_switch()
             self.workspace.open(root)
@@ -101,6 +103,8 @@ class AppController(QObject):
                 self.settings.connection = ConnectionSettings.from_dict(defaults)
                 self.workspace.workspace.save_settings()
         self._after_workspace_switch()
+        if was_connected and old_url != self.settings.connection.url:
+            self.ws.disconnect_from()
         self.log_system(f"打开工作区: {self.workspace.workspace.root}")
         return True
 
@@ -110,6 +114,8 @@ class AppController(QObject):
             self._report_error("工作区名称不能为空")
             return False
         root = Path(parent_dir).expanduser().resolve() / name
+        was_connected = self.ws.is_connected
+        old_url = self.ws.url
         try:
             self._before_workspace_switch()
             self.workspace.create(root)
@@ -121,6 +127,8 @@ class AppController(QObject):
             self._report_error(f"新建工作区失败: {exc}")
             return False
         self._after_workspace_switch()
+        if was_connected and old_url != self.settings.connection.url:
+            self.ws.disconnect_from()
         self.log_system(f"新建工作区: {root}")
         return True
 
@@ -132,7 +140,6 @@ class AppController(QObject):
 
     def _before_workspace_switch(self) -> None:
         self.timers.stop_all()
-        self.ws.disconnect_from()
         self._pending_corr.clear()
         self._pending_type.clear()
 
@@ -165,6 +172,12 @@ class AppController(QObject):
     def connection_settings(self) -> ConnectionSettings:
         return self.settings.connection
 
+    def default_connection_settings(self) -> ConnectionSettings:
+        return ConnectionSettings.from_dict(AppSettings().default_connection() or {})
+
+    def connection_target_configured(self) -> bool:
+        return self.opened or bool(AppSettings().default_connection())
+
     def update_connection_settings(self, settings: ConnectionSettings) -> None:
         was_active = self.ws.state in (WsService.CONNECTED, WsService.CONNECTING, WsService.RECONNECTING)
         self.settings.connection = settings
@@ -178,10 +191,14 @@ class AppController(QObject):
             self.ws.connect_to(settings)
 
     def connect_websocket(self) -> None:
-        if not self.opened:
-            self._report_error("请先打开工作区")
+        if self.opened:
+            target = self.settings.connection
+        elif AppSettings().default_connection():
+            target = self.default_connection_settings()
+        else:
+            self._report_error("请先设置目标地址")
             return
-        self.ws.connect_to(self.settings.connection)
+        self.ws.connect_to(target)
 
     def disconnect_websocket(self) -> None:
         self.ws.disconnect_from()

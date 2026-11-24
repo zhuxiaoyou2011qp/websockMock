@@ -72,7 +72,7 @@ class MainWindow(QMainWindow):
         self.exit_action.triggered.connect(self.close)
 
         self.connect_action = QAction("连接", self)
-        self.connect_action.triggered.connect(self.controller.toggle_connection)
+        self.connect_action.triggered.connect(self._toggle_connection)
 
         self.settings_action = QAction("设置目标地址…", self)
         self.settings_action.triggered.connect(self._edit_settings)
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self._settings_button)
         self._connect_button = QPushButton("连接")
         self._connect_button.setObjectName("PrimaryButton")
-        self._connect_button.clicked.connect(self.controller.toggle_connection)
+        self._connect_button.clicked.connect(self._toggle_connection)
         toolbar.addWidget(self._connect_button)
 
         self._tabs = QTabWidget()
@@ -266,14 +266,15 @@ class MainWindow(QMainWindow):
             self.controller.workspace.save_settings()
 
     def _update_workspace_enabled(self, opened: bool) -> None:
-        self.connect_action.setEnabled(opened)
-        self._connect_button.setEnabled(opened)
-        # 目标地址允许在没有工作区时先设置，作为新工作区的默认连接
+        # 连接动作始终可用：没有目标地址时点击会先弹出设置对话框
+        self.connect_action.setEnabled(True)
+        self._connect_button.setEnabled(True)
         self.settings_action.setEnabled(True)
         self._settings_button.setEnabled(True)
         self.open_folder_action.setEnabled(opened)
         self._tabs.setEnabled(opened)
-        self._message_panel.setEnabled(opened)
+        # 报文面板始终可用：未打开工作区时也能看到连接状态和收发记录
+        self._message_panel.setEnabled(True)
         if not opened:
             self._status_workspace.setText("未打开工作区")
             defaults = self._app_settings.default_connection()
@@ -376,6 +377,16 @@ class MainWindow(QMainWindow):
             self._app_settings.sync()
             self._url_label.setText(values.url)
             self.statusBar().showMessage(f"已保存目标地址 {values.url}，新建工作区时生效", 5000)
+
+    def _toggle_connection(self) -> None:
+        if self.controller.ws.state in ("CONNECTED", "CONNECTING", "RECONNECTING"):
+            self.controller.disconnect_websocket()
+            return
+        if not self.controller.connection_target_configured():
+            self._edit_settings()
+            if not self.controller.connection_target_configured():
+                return
+        self.controller.toggle_connection()
 
     def _on_settings_changed(self) -> None:
         settings = self.controller.settings
