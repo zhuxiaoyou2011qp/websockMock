@@ -119,6 +119,7 @@ run_client.bat
 - 条目 JSON 原样发送，客户端不会自动补 `reqId` / `id`。
 - 新建条目默认生成 `{"type": "...", "data": ...}`；「额外字段」可加 `ori`/`dest`/`id`/`status` 等。
 - 文件名默认 `{sanitize(type)}.json`，重名追加 `_2`。
+- 新建工作区默认从「文档」目录开始；如果所选目录不可写，会提示改用文档目录。只读工作区可以打开查看，但新建/修改条目前会给出只读提示。
 
 ## 6. 使用流程
 
@@ -301,6 +302,7 @@ ws_mock_client/
 | 豆瓣源不可达 | 临时用 `-i https://pypi.tuna.tsinghua.edu.cn/simple` |
 | `ModuleNotFoundError: PySide6.QtWebSockets` | 安装完整 `PySide6==6.8.3`，不是仅 Essentials |
 | 连接一直“重连中” | 检查 host/port/path、服务端是否监听、防火墙；看“最后错误”与日志 |
+| 创建/写入工作区提示拒绝访问 | 不要选 `C:\Program Files`、`C:\Windows` 等受保护目录；新建时会提示改用「文档」。也可检查文件夹/JSON 文件的只读属性，或从普通 cmd 运行 `run_client.bat`（避免沙箱/管理员权限混用） |
 | 中文显示异常 | 系统需有 Microsoft YaHei；Qt 6 会自动使用系统字体 |
 | 定时器不发送 | 未连接时会暂停；确认已连接且条目状态为“运行中” |
 | 自动应答不回包 | 确认 reply 条目启用、type 一致、报文不含 `result`/`status`、占位符可解析；日志会给出原因 |

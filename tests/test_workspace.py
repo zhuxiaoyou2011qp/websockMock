@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 
 import pytest
 
@@ -7,6 +9,7 @@ from ws_mock_client.services.workspace import (
     Workspace,
     WorkspaceError,
     WorkspaceSettings,
+    is_writable_dir,
 )
 
 
@@ -99,3 +102,30 @@ def test_meta_defaults_and_removal(tmp_path):
     assert workspace.reply_enabled(ref) is False
     workspace.remove_meta("reply", ref.name)
     assert workspace.meta("reply", ref.name) == {}
+
+
+def test_writable_dir_probe(tmp_path):
+    assert is_writable_dir(tmp_path) is True
+    a_file = tmp_path / "a-file"
+    a_file.write_text("x", encoding="utf-8")
+    assert is_writable_dir(a_file) is False
+    assert is_writable_dir(tmp_path / "missing") is False
+
+
+def test_create_workspace_under_a_file_reports_clear_error(tmp_path):
+    parent_file = tmp_path / "not-a-dir"
+    parent_file.write_text("x", encoding="utf-8")
+    with pytest.raises(WorkspaceError) as excinfo:
+        Workspace().create(parent_file / "ws")
+    assert "无法创建工作区目录" in str(excinfo.value)
+
+
+def test_update_item_clears_read_only_attribute(tmp_path):
+    workspace = make_workspace(tmp_path)
+    ref = workspace.create_item("sender", "t", {})
+    os.chmod(ref.path, stat.S_IREAD)
+    try:
+        workspace.update_item(ref, {"type": "t", "data": {"a": 1}})
+        assert workspace.load_payload(ref)["data"] == {"a": 1}
+    finally:
+        os.chmod(ref.path, stat.S_IWRITE)

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,24 @@ from ..jsonutil import pretty, sanitize_filename, type_of
 
 class WorkspaceError(Exception):
     """Raised for invalid workspace structure or item payloads."""
+
+
+def is_writable_dir(path: Path | str) -> bool:
+    """Probe a directory with a real temp file (os.access is unreliable on Windows)."""
+    directory = Path(path)
+    if not directory.is_dir():
+        return False
+    probe = directory / f".write-check-{os.getpid()}"
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            probe.unlink()
+        except OSError:
+            pass
 
 
 @dataclass
@@ -142,6 +162,7 @@ class Workspace:
         self.root: Path | None = None
         self._dirs: dict[str, Path] = {}
         self.settings = WorkspaceSettings()
+        self.writable = False
         if root is not None:
             self.open(root)
 
@@ -151,11 +172,27 @@ class Workspace:
 
     def create(self, root: Path | str) -> None:
         root_path = Path(root).expanduser().resolve()
-        root_path.mkdir(parents=True, exist_ok=True)
+        try:
+            root_path.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise WorkspaceError(
+                f"无法创建工作区目录: {root_path}\n{exc}\n"
+                "请选择有写入权限的目录（例如“文档”），或检查文件夹是否只读。"
+            ) from exc
+        if not is_writable_dir(root_path):
+            raise WorkspaceError(
+                f"工作区目录不可写: {root_path}\n"
+                "请选择用户目录（例如“文档”），或检查文件夹权限/只读属性；"
+                "也可以尝试以管理员身份运行。"
+            )
         self.root = root_path
-        self._resolve_dirs(create=True)
-        self.settings = WorkspaceSettings()
-        self.save_settings()
+        self.writable = True
+        try:
+            self._resolve_dirs(create=True)
+            self.settings = WorkspaceSettings()
+            self.save_settings()
+        except OSError as exc:
+            raise WorkspaceError(f"初始化工作区失败: {root_path}\n{exc}") from exc
 
     def open(self, root: Path | str) -> None:
         root_path = Path(root).expanduser().resolve()
@@ -164,7 +201,13 @@ class Workspace:
         if not root_path.is_dir():
             raise WorkspaceError(f"不是文件夹: {root_path}")
         self.root = root_path
-        self._resolve_dirs(create=True)
+        self.writable = is_writable_dir(root_path)
+        try:
+            self._resolve_dirs(create=True)
+        except OSError as exc:
+            raise WorkspaceError(
+                f"工作区目录不可写，无法补齐 sender/reply/timer 子目录: {root_path}\n{exc}"
+            ) from exc
         self._load_settings()
 
     # -- layout ------------------------------------------------------------
@@ -283,13 +326,31 @@ class Workspace:
         try:
             with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
                 stream.write(text)
-            os.replace(temp_name, path)
-        except Exception:
+            # 覆盖只读文件时先去掉只读属性，否则 Windows 上 os.replace 会拒绝访问
+            if path.exists():
+                try:
+                    os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+                except OSError:
+                    pass
+            last_error: OSError | None = None
+            for attempt in range(3):
+                try:
+                    os.replace(temp_name, path)
+                    return
+                except PermissionError as exc:
+                    last_error = exc
+                    if attempt < 2:
+                        time.sleep(0.05)
+            if last_error is not None:
+                raise WorkspaceError(
+                    f"写入文件失败: {path}\n{last_error}\n"
+                    "请检查文件是否只读、被其他程序占用，或所在目录是否有写入权限。"
+                ) from last_error
+        finally:
             try:
                 os.unlink(temp_name)
             except OSError:
                 pass
-            raise
 
     # -- settings ----------------------------------------------------------
     def _load_settings(self) -> None:

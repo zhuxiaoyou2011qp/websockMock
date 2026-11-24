@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, QStandardPaths, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
@@ -190,19 +191,52 @@ class MainWindow(QMainWindow):
         self._message_panel.autoScrollChanged.connect(self._on_auto_scroll_changed)
 
     # -- workspace ---------------------------------------------------------
+    def _default_workspace_parent(self) -> str:
+        candidates = [
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation),
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation),
+            str(Path.home()),
+        ]
+        for candidate in candidates:
+            if candidate and Path(candidate).is_dir() and self.controller.directory_writable(candidate):
+                return candidate
+        return str(Path.home())
+
     def _new_workspace(self) -> None:
-        parent = QFileDialog.getExistingDirectory(self, "选择工作区父文件夹")
+        parent = QFileDialog.getExistingDirectory(self, "选择工作区父文件夹", self._default_workspace_parent())
         if not parent:
             return
         name, ok = QInputDialog.getText(self, "新建工作区", "工作区文件夹名称:", text="workspace")
         if not ok or not name.strip():
             return
+
+        if not self.controller.directory_writable(parent):
+            fallback = self._default_workspace_parent()
+            answer = QMessageBox.question(
+                self,
+                "目录没有写入权限",
+                f"所选文件夹不可写：\n{parent}\n\n是否改到文档目录创建？\n{fallback}",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            parent = fallback
+
         if self.controller.create_workspace(parent, name.strip()):
             self._message_panel.set_last_error("")
 
     def _open_workspace(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "打开工作区文件夹")
-        if path and self.controller.open_workspace(path):
+        path = QFileDialog.getExistingDirectory(self, "打开工作区文件夹", self._default_workspace_parent())
+        if not path:
+            return
+        if not self.controller.directory_writable(path):
+            QMessageBox.warning(
+                self,
+                "目录不可写",
+                f"该目录没有写入权限：\n{path}\n\n将以只读方式打开，"
+                "可以查看但无法新建/修改条目或保存设置。",
+            )
+        if self.controller.open_workspace(path):
             self._message_panel.set_last_error("")
 
     def _open_recent(self, path: str) -> None:

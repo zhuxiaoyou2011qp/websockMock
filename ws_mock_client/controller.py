@@ -34,6 +34,7 @@ from .services.workspace import (
     WorkspaceError,
     WorkspaceService,
     WorkspaceSettings,
+    is_writable_dir,
 )
 from .services.ws import Incoming, Outgoing, WsService
 
@@ -105,6 +106,8 @@ class AppController(QObject):
         self._after_workspace_switch()
         if was_connected and old_url != self.settings.connection.url:
             self.ws.disconnect_from()
+        if not self.workspace.workspace.writable:
+            self.log_system("工作区目录只读，可浏览但无法保存修改", "warn")
         self.log_system(f"打开工作区: {self.workspace.workspace.root}")
         return True
 
@@ -167,6 +170,9 @@ class AppController(QObject):
 
     def recent_workspaces(self) -> list[str]:
         return [path for path in AppSettings().recent_workspaces() if Path(path).is_dir()]
+
+    def directory_writable(self, path: str | Path) -> bool:
+        return is_writable_dir(path)
 
     # -- connection --------------------------------------------------------
     def connection_settings(self) -> ConnectionSettings:
