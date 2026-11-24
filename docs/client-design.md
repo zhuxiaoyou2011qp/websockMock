@@ -205,11 +205,37 @@ $env:TEMP="$PWD\.pytest-tmp"; $env:TMP=$env:TEMP
 
 ## 11. 手工联调
 
-终端 1：启动假服务端（可回显、定时推送、连接后主动发请求）：
+### 11.1 快速起 WebSocket 服务端
+
+只测连接/收发，用 `ping/pong` 服务端：
+
+```powershell
+# 收到 "ping" 回 "pong"；收到 {"type":"ping","id":...} 回 {"type":"pong","id":...}
+.venv\Scripts\python.exe tools\ping_pong_server.py --port 9001
+
+# 同时每 5 秒发一次 WebSocket 协议层 ping
+.venv\Scripts\python.exe tools\ping_pong_server.py --port 9001 --ws-ping-ms 5000
+```
+
+也可以用模块方式启动：
+
+```powershell
+.venv\Scripts\python.exe -m tools.ping_pong_server --port 9001
+```
+
+需要回显 + 定时推送 + 连接后主动发请求时，用：
 
 ```powershell
 .venv\Scripts\python.exe tools\fake_ws_server.py --port 9001 --push-ms 2000 `
   --request '{"type":"getTaskList","id":"srv-1","data":{}}'
+```
+
+### 11.2 完整演示
+
+终端 1（服务端，任选上面一个）：
+
+```powershell
+.venv\Scripts\python.exe tools\ping_pong_server.py --port 9001
 ```
 
 终端 2：生成演示工作区并启动客户端：
