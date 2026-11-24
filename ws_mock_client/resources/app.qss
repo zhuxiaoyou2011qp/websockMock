@@ -136,6 +136,11 @@ QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {
     border-color: #1f6feb;
 }
 
+QLineEdit[invalid="true"], QPlainTextEdit[invalid="true"] {
+    border: 1px solid #cf222e;
+    background: #fff5f5;
+}
+
 QComboBox::drop-down {
     border: none;
     width: 18px;

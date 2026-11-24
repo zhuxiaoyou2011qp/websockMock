@@ -57,10 +57,10 @@ class ItemDialog(QDialog):
             self._filename.setEnabled(False)
 
         self._type = QLineEdit(str(self._payload.get("type", "")))
-        self._type.setPlaceholderText("例如 getTaskList")
+        self._type.setPlaceholderText("必填，例如 getTaskList")
 
         self._data = QPlainTextEdit()
-        self._data.setPlaceholderText("JSON，例如 {}")
+        self._data.setPlaceholderText("可留空，保存时自动为 {}；输入时实时校验 JSON")
         self._data.setMinimumHeight(160)
         if "data" in self._payload:
             self._data.setPlainText(pretty(self._payload["data"]))
@@ -130,6 +130,7 @@ class ItemDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self._save_button = buttons.button(QDialogButtonBox.StandardButton.Save)
 
         self._type.textEdited.connect(self._on_type_edited)
         self._type.textChanged.connect(self._refresh_preview)
@@ -147,37 +148,62 @@ class ItemDialog(QDialog):
     def _parse(self, widget: QPlainTextEdit, label: str) -> Any:
         text = widget.toPlainText().strip()
         if not text:
-            return {} if label == "额外字段" else None
+            # data 允许留空，保存为 {}
+            return {}
         try:
             return json.loads(text)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{label} JSON 解析失败（第 {exc.lineno} 行）: {exc.msg}") from exc
 
-    def _build_payload(self) -> dict:
+    def _validate(self) -> tuple[dict | None, str | None, str | None]:
+        """Return (payload, error, invalid_field)."""
         type_name = self._type.text().strip()
         if not type_name:
-            raise ValueError("type 不能为空")
-        data = self._parse(self._data, "data")
-        extra = self._parse(self._extra, "额外字段")
-        if extra is None:
-            extra = {}
+            return None, "type 不能为空", "type"
+        try:
+            data = self._parse(self._data, "data")
+        except ValueError as exc:
+            return None, str(exc), "data"
+        try:
+            extra = self._parse(self._extra, "额外字段")
+        except ValueError as exc:
+            return None, str(exc), "extra"
         if not isinstance(extra, dict):
-            raise ValueError("额外字段必须是 JSON 对象")
+            return None, "额外字段必须是 JSON 对象", "extra"
         payload = dict(extra)
         payload["type"] = type_name
         payload["data"] = data
+        return payload, None, None
+
+    def _build_payload(self) -> dict:
+        payload, error, _field = self._validate()
+        if error:
+            raise ValueError(error)
+        assert payload is not None
         return payload
 
+    @staticmethod
+    def _mark_invalid(widget, invalid: bool) -> None:
+        widget.setProperty("invalid", "true" if invalid else "false")
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
     def _refresh_preview(self) -> None:
-        try:
-            payload = self._build_payload()
-        except ValueError as exc:
-            self._error.setText(str(exc))
+        payload, error, field = self._validate()
+        self._mark_invalid(self._type, field == "type")
+        self._mark_invalid(self._data, field == "data")
+        self._mark_invalid(self._extra, field == "extra")
+
+        if payload is None:
+            self._error.setText(error or "输入不合法")
             self._error.setVisible(True)
             self._preview.setPlainText("")
+            self._save_button.setEnabled(False)
             return
+
         self._error.setVisible(False)
         self._preview.setPlainText(pretty(payload))
+        self._save_button.setEnabled(True)
 
     def _on_accept(self) -> None:
         try:
