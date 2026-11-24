@@ -1,0 +1,214 @@
+[
+    {
+        "类型":"",
+        "type":"getTaskList",
+
+        "status":0,
+        "数据段": "",
+        "data":
+        {
+            "任务列表": "object",
+            "tasks": [
+                {
+                    "name" : "工作日1上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P001_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668418918279, 1668418934295]
+                        },
+                        {
+                            "mapId": "A_P002_00",
+                            "mapNickName": "地图别名222222222",
+                            "cleanAreaIds": [1668418969128, 1668419001021]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 2,
+                    "timingCycle": 88,
+                    "timingTime":"12:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 3,
+                    "结束行为": "1-原地停，2-充电，3-换水，4-充电+换水，5-回工作站",
+                    "endAction": 1,
+                    "cleanArea": 812.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":34200
+                },
+                {
+                    "name" : "工作日1下午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P001_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668418918279, 1668418934295]
+                        },
+                        {
+                            "mapId": "A_P002_00",
+                            "mapNickName": "地图别名222222222",
+                            "cleanAreaIds": [1668418969128]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 1,
+                    "timingCycle": 88,
+                    "timingTime":"12:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 1,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 2,
+                    "cleanArea": 812.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":34200
+                },
+                {
+                    "name" : "工作日3上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419030007, 1668419034850]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 2,
+                    "timingCycle": 1,
+                    "timingTime":"9:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 3,
+                    "cleanArea": 812.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":34200
+                },
+                {
+                    "name" : "工作日4上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668418942584]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 2,
+                    "timingCycle": 1,
+                    "timingTime":"9:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 3,
+                    "cleanArea": 812.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":34200
+                },
+                {
+                    "name" : "工作日5上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419030007]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 2,
+                    "timingCycle": 1,
+                    "timingTime":"23:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 1,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 1,
+                    "cleanArea": 812.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":47200
+                },
+                {
+                    "name" : "工作日6上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419034850, 1668419030007]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 2,
+                    "timingCycle": 1,
+                    "timingTime":"19:00",
+                    "清洗模式":"0-重，1-中，2-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 3,
+                    "cleanArea": 835.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":52200
+                },
+                {
+                    "name" : "工作日7上午清洗",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419030007]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 1,
+                    "timingCycle": 1,
+                    "timingTime":"9:00",
+                    "清洗模式":"1-重，2-中，3-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 4,
+                    "cleanArea": 112.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":5200
+                },
+                {
+                    "name" : "工作日7上午清洗1",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419030007]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 1,
+                    "timingCycle": 1,
+                    "timingTime":"9:00",
+                    "清洗模式":"1-重，2-中，3-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 4,
+                    "cleanArea": 112.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":5200
+                },
+                {
+                    "name" : "工作日7上午清洗2",
+                    "mapInfo": [
+                        {
+                            "mapId": "A_P003_00",
+                            "mapNickName": "地图别名1111111",
+                            "cleanAreaIds": [1668419030007]
+                        }
+                    ],
+                    "任务类型":"0-临时；1-定时",
+                    "type": 1,
+                    "timingCycle": 1,
+                    "timingTime":"9:00",
+                    "清洗模式":"1-重，2-中，3-轻",
+                    "cleanMode": 2,
+                    "结束行为": "0-原地停，1-充电，2-换水，3-充电+换水，4-回工作站",
+                    "endAction": 4,
+                    "cleanArea": 112.3,
+                    "清洗面积":"单位平方米",
+                    "surplusTime":5200
+                }
+            ]
+        }
+    }
+]

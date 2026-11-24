@@ -1,0 +1,198 @@
+{
+  "template": "cleanfloor-ws",
+  "version": "0.1.0",
+  "description": "cleanfloor client/server 实例的协议绑定。与 readme 的 echo 模板同属一个方法论（角色+别名+分支），但报文形态不同：没有 reqId，命令名是 type，回复可能是数组帧，另有服务端主动推送。",
+
+  "protocol": {
+    "encoding": "json",
+
+    "frame": {
+      "mayBeArray": true,
+      "unwrap": "first",
+      "observedLength": 1,
+      "note": "reply/getTaskList.json 是 [{...}]，其余是 {...}。多元素数组时应按 type 逐元素匹配，而不是只取第一个。"
+    },
+
+    "correlation": {
+      "roles": ["type"],
+      "keepType": true,
+      "unique": false,
+      "note": "没有 reqId，只能按 type 弱关联；同一 type 的并发请求无法区分，模板需要显式记录这个限制。"
+    },
+
+    "fields": {
+      "type":     { "paths": ["type"], "types": ["string"], "required": true },
+      "ori":      { "paths": ["ori"], "optional": true },
+      "dest":     { "paths": ["dest"], "optional": true },
+      "status":   { "paths": ["status", "result"], "optional": true },
+      "data":     { "paths": ["data"], "optional": true },
+      "duration": { "paths": ["duration"], "optional": true },
+      "errorInfo": { "paths": ["errorInfo", "data.errorInfo"], "optional": true }
+    },
+
+    "errorGate": { "field": "status", "success": [0] },
+
+    "unknownFields": "allow",
+
+    "annotations": {
+      "note": "示例里混有大量中文文档注解键（类型、数据段、任务类型、清洗面积……），值基本是说明文字；线上如果确实传输，必须按 ignoreKeys 过滤或只做部分匹配，否则严格校验一定误报。",
+      "ignoreKeys": [
+        "类型",
+        "数据段",
+        "任务列表",
+        "任务类型",
+        "清洗模式",
+        "结束行为",
+        "清洗面积",
+        "任务状态<br>0",
+        "是否定位丢失",
+        "告警通知",
+        "当前地图名",
+        "当前位置",
+        "当前速度",
+        "电量（0-100",
+        "清洁电池电量（0-100），负值无效",
+        "当前信号（0-5）",
+        "净水量（1-100）",
+        "污水量（1-100）",
+        "急停状态",
+        "任务名称",
+        "时长"
+      ]
+    }
+  },
+
+  "scenarios": [
+    {
+      "id": "getTaskList.request",
+      "kind": "request",
+      "direction": "c2s",
+      "source": "cleanfloorclient/sender/getTaskList.json",
+      "when": { "type": "getTaskList", "status": { "$absent": true } },
+      "expect": {
+        "type": "getTaskList",
+        "ori": "ui",
+        "dest": "robot",
+        "data": {},
+        "status": { "$absent": true }
+      }
+    },
+    {
+      "id": "getTaskList.reply",
+      "kind": "reply",
+      "direction": "s2c",
+      "frame": "array",
+      "source": "cleanfloorserver/reply/getTaskList.json",
+      "when": { "type": "getTaskList", "status": 0 },
+      "expect": {
+        "type": "getTaskList",
+        "status": 0,
+        "data": {
+          "$match": {
+            "tasks": {
+              "$each": {
+                "$match": {
+                  "name": { "$type": "string" },
+                  "mapInfo": {
+                    "$each": {
+                      "$match": {
+                        "mapId": { "$type": "string" },
+                        "mapNickName": { "$type": "string" },
+                        "cleanAreaIds": { "$each": { "$type": "number" } }
+                      }
+                    }
+                  },
+                  "type": { "$type": "number" },
+                  "timingCycle": { "$type": "number" },
+                  "timingTime": { "$type": "string" },
+                  "cleanMode": { "$type": "number" },
+                  "endAction": { "$type": "number" },
+                  "cleanArea": { "$type": "number" },
+                  "surplusTime": { "$type": "number" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "uploadTimelyData",
+      "kind": "push",
+      "direction": "s2c",
+      "source": "cleanfloorserver/time/uploadTimelyData.json",
+      "when": { "type": "uploadTimelyData" },
+      "expect": {
+        "type": "uploadTimelyData",
+        "ori": "robot",
+        "dest": "ui",
+        "duration": { "$type": "number" },
+        "data": {
+          "$match": {
+            "taskStatus": { "$type": "number" },
+            "taskName": { "$type": "string" },
+            "locationLoss": { "$type": "boolean" },
+            "power": { "$type": "number" },
+            "cleanPower": { "$type": "number" },
+            "signal": { "$type": "number" },
+            "alarmNotice": { "$type": "boolean" },
+            "curMapId": { "$type": "string" },
+            "pureWater": { "$type": "number" },
+            "foulWater": { "$type": "number" },
+            "curPose": { "$each": { "$type": "number" } },
+            "curSpeed": { "$each": { "$type": "number" } },
+            "hardwarePause": { "$type": "boolean" }
+          }
+        }
+      }
+    },
+    {
+      "id": "uploadCurTaskInfo",
+      "kind": "push",
+      "direction": "s2c",
+      "source": "cleanfloorserver/time/uploadCurTaskInfo.json",
+      "when": { "type": "uploadCurTaskInfo" },
+      "expect": {
+        "type": "uploadCurTaskInfo",
+        "ori": "robot",
+        "dest": "ui",
+        "duration": { "$type": "number" },
+        "data": {
+          "$match": {
+            "id": { "$type": "string" },
+            "name": { "$type": "string" },
+            "startTime": { "$type": "string" },
+            "sumArea": { "$type": "number" },
+            "mileage": { "$type": "number" },
+            "schedule": { "$type": "number" },
+            "pureWater": { "$type": "number" },
+            "foulWater": { "$type": "number" },
+            "surplusTime": { "$type": "number" },
+            "curPose": { "$each": { "$type": "number" } },
+            "curSpeed": { "$each": { "$type": "number" } }
+          }
+        }
+      }
+    },
+    {
+      "id": "uploadManualCleanData",
+      "kind": "push",
+      "direction": "s2c",
+      "source": "cleanfloorserver/time/uploadManualCleanData.json",
+      "when": { "type": "uploadManualCleanData" },
+      "expect": {
+        "type": "uploadManualCleanData",
+        "ori": "robot",
+        "dest": "ui",
+        "duration": { "$type": "number" },
+        "data": {
+          "$match": {
+            "times": { "$type": "number" },
+            "areas": { "$type": "number" },
+            "mileages": { "$type": "number" }
+          }
+        }
+      }
+    }
+  ]
+}

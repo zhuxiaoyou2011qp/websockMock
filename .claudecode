@@ -1,0 +1,4 @@
+# 背景
+基于python实现一个websocket mock工具，分为客户端和服务端mock两个程序
+1.客户端和服务端之间通过json报文传递
+2.json报文内容参考readme.md中关于背景 章节描述

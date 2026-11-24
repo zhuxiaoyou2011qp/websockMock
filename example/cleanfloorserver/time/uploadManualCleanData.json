@@ -1,0 +1,16 @@
+{
+	"duration": 1000,
+	"ori": "robot",
+	"dest": "ui",
+	"type": "uploadManualCleanData",
+	"data": {
+		"时长":"",
+		"times": 123,
+		
+		"任务名称": "清洗中必存在此字段，否则为空字符串",
+		"areas": 12.43,
+		
+		"是否定位丢失": "true:丢失，false:不丢失",
+		"mileages": 23.5
+	}
+}

@@ -1,0 +1,156 @@
+{
+  "template": "ws-json-echo",
+  "version": "1.0.0",
+  "description": "单模板同时适配 readme 案例1（字符串 reqId + source/dest + 外层 errorInfo）和案例2（数字 reqId + 紧凑报文 + data.errorInfo）。协议差异只写在 protocol.variants，业务期望 scenario 只有一份。",
+
+  "protocol": {
+    "encoding": "json",
+    "correlation": { "role": "reqId", "keepType": true, "keepName": false },
+    "strictLayout": true,
+    "strictNames": false,
+
+    "fields": {
+      "reqId": {
+        "paths": ["reqId", "id", "requestId", "msgId"],
+        "types": ["string", "number"],
+        "required": true,
+        "description": "关联键。原样回传，禁止字符串化：12 与 \"12\" 不是同一个请求。"
+      },
+      "source": {
+        "paths": ["source", "src", "from"],
+        "optional": true,
+        "reply": "swap",
+        "description": "可选；回复时与 dest 交换值，字段名沿用请求里的实际名字。"
+      },
+      "dest": {
+        "paths": ["dest", "dst", "to"],
+        "optional": true,
+        "reply": "swap",
+        "description": "可选；回复时与 source 交换值。"
+      },
+      "result": {
+        "paths": ["result", "code", "retCode"],
+        "types": ["number"],
+        "optional": true,
+        "description": "0=成功；非 0=失败。"
+      },
+      "data": {
+        "paths": ["data", "body", "payload"],
+        "optional": true,
+        "description": "业务负载，结构不定，由 scenario 决定断言粒度。"
+      },
+      "errorInfo": {
+        "paths": ["errorInfo", "data.errorInfo"],
+        "optional": true,
+        "description": "错误信息可能在外层，也可能在 data 里；用 result 门控后再找，避免和业务同名字段冲突。"
+      }
+    },
+
+    "errorGate": {
+      "field": "result",
+      "success": [0],
+      "description": "仅当 result 存在且不等于 success 列表中的值时，才把 errorInfo 当错误信息解析。"
+    },
+
+    "variants": [
+      {
+        "id": "envelope-alias",
+        "description": "案例1 的字段别名形态：id / src / dst。",
+        "detect": { "physicalPresent": ["id", "src", "dst"] },
+        "requestKeys": {
+          "reqId": "id",
+          "source": "src",
+          "dest": "dst",
+          "data": "data"
+        },
+        "replyLayout": {
+          "reqId": "id",
+          "source": "src",
+          "dest": "dst",
+          "result": "result",
+          "data": "data",
+          "errorInfo": "errorInfo"
+        }
+      },
+      {
+        "id": "envelope",
+        "description": "案例1 原始形态：reqId / source / dest，错误信息在外层。",
+        "detect": { "allPresent": ["source", "dest"] },
+        "requestKeys": {
+          "reqId": "reqId",
+          "source": "source",
+          "dest": "dest",
+          "data": "data"
+        },
+        "replyLayout": {
+          "reqId": "reqId",
+          "source": "source",
+          "dest": "dest",
+          "result": "result",
+          "data": "data",
+          "errorInfo": "errorInfo"
+        }
+      },
+      {
+        "id": "compact",
+        "description": "案例2 紧凑形态：数字 reqId，没有 source/dest，errorInfo 在 data 内。",
+        "detect": { "physicalAbsent": ["source", "src", "dest", "dst"], "reqIdType": "number" },
+        "requestKeys": {
+          "reqId": "reqId",
+          "data": "data"
+        },
+        "replyLayout": {
+          "reqId": "reqId",
+          "result": "result",
+          "data": "data",
+          "errorInfo": "data.errorInfo"
+        }
+      }
+    ]
+  },
+
+  "scenario": {
+    "id": "echo-basic",
+    "description": "回显类接口：reqId 原样回传、source/dest 反转、data 回显；失败时 result!=0 且 errorInfo 存在。",
+
+    "vars": {
+      "reqId": {
+        "$byVariant": { "compact": 12 },
+        "default": "dfe2222-4a1c-11ef-9b1a-0242ac120002"
+      },
+      "source": "a",
+      "dest": "b",
+      "data": { "orderId": "ORD-1", "amount": 100 }
+    },
+
+    "branches": [
+      {
+        "id": "error",
+        "when": { "result": { "$ne": 0 } },
+        "expect": {
+          "reqId": { "$echo": "reqId" },
+          "result": { "$ne": 0 },
+          "errorInfo": {
+            "$exists": true,
+            "match": {
+              "code": { "$type": "number" },
+              "msg": { "$type": "string" }
+            }
+          }
+        }
+      },
+      {
+        "id": "success",
+        "when": { "result": 0 },
+        "expect": {
+          "reqId": { "$echo": "reqId" },
+          "source": { "$swap": "dest" },
+          "dest": { "$swap": "source" },
+          "result": 0,
+          "data": { "$echo": "data" },
+          "errorInfo": { "$absent": true }
+        }
+      }
+    ]
+  }
+}
