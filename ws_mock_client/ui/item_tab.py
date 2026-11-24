@@ -125,6 +125,20 @@ class ItemTab(QWidget):
                     break
         self.preview.clear()
 
+    def set_actions_enabled(self, enabled: bool) -> None:
+        """Keep tab switching enabled even without a workspace; only item actions are gated."""
+        for widget in (self.add_button, self.send_button, self.refresh_button, self.delete_button):
+            widget.setEnabled(enabled)
+        if hasattr(self, "auto_reply_box"):
+            self.auto_reply_box.setEnabled(enabled)
+        if hasattr(self, "start_all_button"):
+            self.start_all_button.setEnabled(enabled)
+            self.stop_all_button.setEnabled(enabled)
+        if not enabled:
+            self.preview.setPlaceholderText("请先打开工作区（工作区 → 新建/打开）")
+        else:
+            self.preview.setPlaceholderText("选中条目后在这里预览 JSON")
+
     def selected_rows(self) -> list[ItemRow]:
         selection = self.table.selectionModel()
         if selection is None:

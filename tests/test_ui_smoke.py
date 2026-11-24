@@ -1,3 +1,5 @@
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog
 
 from ws_mock_client.config import AppSettings
@@ -47,6 +49,45 @@ def test_auto_reply_toggle_is_persisted(qtbot, tmp_path):
     assert controller.autoreply.enabled is False
     controller.set_auto_reply_enabled(True)
     assert controller.settings.auto_reply_enabled is True
+
+
+def test_tabs_switch_by_click_without_workspace(qtbot):
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.wait(50)
+
+    assert window._tabs.isEnabled()
+    # 没有工作区时条目操作按钮禁用，但 Tab 仍可切换
+    assert not window._tab_map["sender"].add_button.isEnabled()
+
+    bar = window._tabs.tabBar()
+    QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(2).center())
+    assert window._tabs.currentIndex() == 2
+    assert window._tabs.currentWidget() is window._tab_map["timer"]
+
+    QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(1).center())
+    assert window._tabs.currentIndex() == 1
+    assert window._tabs.currentWidget() is window._tab_map["reply"]
+    window.close()
+
+
+def test_tabs_switch_with_workspace_enables_actions(qtbot, tmp_path):
+    controller = AppController()
+    assert controller.create_workspace(tmp_path, "ws")
+    controller.create_item("sender", "getTaskList", {})
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.wait(50)
+
+    assert window._tab_map["sender"].add_button.isEnabled()
+    bar = window._tabs.tabBar()
+    QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(2).center())
+    assert window._tabs.currentIndex() == 2
+    assert window._tab_map["timer"].model.rowCount() == 0
+    window.close()
 
 
 class _FakeSettingsDialog:

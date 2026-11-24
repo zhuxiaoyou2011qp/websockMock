@@ -49,7 +49,10 @@ class MainWindow(QMainWindow):
         self._restore_geometry()
 
         self._update_connection(controller.ws.state)
-        self._update_workspace_enabled(False)
+        if controller.opened:
+            self._on_workspace_opened(controller.settings)
+        else:
+            self._update_workspace_enabled(False)
 
     # -- actions -----------------------------------------------------------
     def _build_actions(self) -> None:
@@ -272,7 +275,10 @@ class MainWindow(QMainWindow):
         self.settings_action.setEnabled(True)
         self._settings_button.setEnabled(True)
         self.open_folder_action.setEnabled(opened)
-        self._tabs.setEnabled(opened)
+        # Tab 始终可切换；没有工作区时只禁用条目操作按钮
+        self._tabs.setEnabled(True)
+        for tab in self._tab_map.values():
+            tab.set_actions_enabled(opened)
         # 报文面板始终可用：未打开工作区时也能看到连接状态和收发记录
         self._message_panel.setEnabled(True)
         if not opened:
