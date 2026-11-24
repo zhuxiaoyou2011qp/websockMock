@@ -1,4 +1,9 @@
+from PySide6.QtWidgets import QDialog
+
+from ws_mock_client.config import AppSettings
 from ws_mock_client.controller import AppController
+from ws_mock_client.services.workspace import ConnectionSettings
+from ws_mock_client.ui import main_window as main_window_module
 from ws_mock_client.ui.main_window import MainWindow
 
 
@@ -41,3 +46,46 @@ def test_auto_reply_toggle_is_persisted(qtbot, tmp_path):
     assert controller.autoreply.enabled is False
     controller.set_auto_reply_enabled(True)
     assert controller.settings.auto_reply_enabled is True
+
+
+class _FakeSettingsDialog:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def exec(self):
+        return QDialog.DialogCode.Accepted
+
+    def values(self):
+        return ConnectionSettings(host="10.0.0.8", port=4321)
+
+
+def test_settings_can_be_set_before_workspace(qtbot, monkeypatch):
+    AppSettings().set_default_connection({})
+    controller = AppController()
+    window = MainWindow(controller)
+    qtbot.addWidget(window)
+
+    assert window.settings_action.isEnabled()
+    assert window._settings_button.isEnabled()
+
+    monkeypatch.setattr(main_window_module, "SettingsDialog", _FakeSettingsDialog)
+    window._edit_settings()
+
+    saved = AppSettings().default_connection()
+    assert saved["host"] == "10.0.0.8"
+    assert saved["port"] == 4321
+    assert "10.0.0.8:4321" in window._url_label.text()
+    window.close()
+
+
+def test_new_workspace_inherits_default_connection(qtbot, tmp_path):
+    default = ConnectionSettings(host="10.0.0.9", port=5000, path="/ws")
+    AppSettings().set_default_connection(default.to_dict())
+    controller = AppController()
+    try:
+        assert controller.create_workspace(tmp_path, "ws")
+        assert controller.connection_settings().host == "10.0.0.9"
+        assert controller.connection_settings().port == 5000
+        assert controller.connection_settings().path == "/ws"
+    finally:
+        controller.shutdown()

@@ -126,6 +126,9 @@ class MainWindow(QMainWindow):
         spacer.setObjectName("ToolbarSpacer")
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         toolbar.addWidget(spacer)
+        self._settings_button = QPushButton("设置")
+        self._settings_button.clicked.connect(self._edit_settings)
+        toolbar.addWidget(self._settings_button)
         self._connect_button = QPushButton("连接")
         self._connect_button.setObjectName("PrimaryButton")
         self._connect_button.clicked.connect(self.controller.toggle_connection)
@@ -264,15 +267,23 @@ class MainWindow(QMainWindow):
 
     def _update_workspace_enabled(self, opened: bool) -> None:
         self.connect_action.setEnabled(opened)
-        self.settings_action.setEnabled(opened)
         self._connect_button.setEnabled(opened)
+        # 目标地址允许在没有工作区时先设置，作为新工作区的默认连接
+        self.settings_action.setEnabled(True)
+        self._settings_button.setEnabled(True)
         self.open_folder_action.setEnabled(opened)
         self._tabs.setEnabled(opened)
         self._message_panel.setEnabled(opened)
         if not opened:
             self._status_workspace.setText("未打开工作区")
-            self._url_label.setText("未设置目标地址")
-            self._message_panel.set_url("")
+            defaults = self._app_settings.default_connection()
+            if defaults:
+                url = ConnectionSettings.from_dict(defaults).url
+                self._url_label.setText(url)
+                self._message_panel.set_url(url)
+            else:
+                self._url_label.setText("未设置目标地址")
+                self._message_panel.set_url("")
 
     # -- items -------------------------------------------------------------
     def _create_item(self, kind: str) -> None:
@@ -350,12 +361,21 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("已断开", 3000)
 
     def _edit_settings(self) -> None:
-        if not self.controller.opened:
+        if self.controller.opened:
+            current = self.controller.connection_settings()
+        else:
+            current = ConnectionSettings.from_dict(self._app_settings.default_connection() or {})
+        dialog = SettingsDialog(current, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        dialog = SettingsDialog(self.controller.connection_settings(), self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            settings: ConnectionSettings = dialog.values()
-            self.controller.update_connection_settings(settings)
+        values: ConnectionSettings = dialog.values()
+        if self.controller.opened:
+            self.controller.update_connection_settings(values)
+        else:
+            self._app_settings.set_default_connection(values.to_dict())
+            self._app_settings.sync()
+            self._url_label.setText(values.url)
+            self.statusBar().showMessage(f"已保存目标地址 {values.url}，新建工作区时生效", 5000)
 
     def _on_settings_changed(self) -> None:
         settings = self.controller.settings

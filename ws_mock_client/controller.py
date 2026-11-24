@@ -14,6 +14,7 @@ from .config import (
     KINDS,
     MAX_TIMER_MS,
     MIN_TIMER_MS,
+    AppSettings,
 )
 from .jsonutil import (
     compact,
@@ -86,12 +87,19 @@ class AppController(QObject):
         return self.workspace.workspace.settings
 
     def open_workspace(self, root: str | Path) -> bool:
+        settings_path = Path(root).expanduser() / "workspace.json"
+        had_settings = settings_path.exists()
         try:
             self._before_workspace_switch()
             self.workspace.open(root)
         except WorkspaceError as exc:
             self._report_error(str(exc))
             return False
+        if not had_settings:
+            defaults = AppSettings().default_connection()
+            if defaults:
+                self.settings.connection = ConnectionSettings.from_dict(defaults)
+                self.workspace.workspace.save_settings()
         self._after_workspace_switch()
         self.log_system(f"打开工作区: {self.workspace.workspace.root}")
         return True
@@ -105,6 +113,10 @@ class AppController(QObject):
         try:
             self._before_workspace_switch()
             self.workspace.create(root)
+            defaults = AppSettings().default_connection()
+            if defaults:
+                self.settings.connection = ConnectionSettings.from_dict(defaults)
+                self.workspace.workspace.save_settings()
         except (OSError, WorkspaceError) as exc:
             self._report_error(f"新建工作区失败: {exc}")
             return False
@@ -113,8 +125,6 @@ class AppController(QObject):
         return True
 
     def open_last_workspace(self) -> bool:
-        from .config import AppSettings
-
         last = AppSettings().last_workspace()
         if last and Path(last).is_dir():
             return self.open_workspace(last)
@@ -130,12 +140,9 @@ class AppController(QObject):
         settings = self.settings
         self.autoreply.set_enabled(settings.auto_reply_enabled)
         self.log_model.set_limit(settings.log_limit)
-        from .config import AppSettings
-
         app_settings = AppSettings()
         app_settings.add_recent_workspace(str(self.workspace.workspace.root))
         app_settings.set_last_workspace(str(self.workspace.workspace.root))
-        app_settings.set_default_connection(settings.connection.to_dict())
         app_settings.sync()
 
         self._restore_timers()
@@ -152,8 +159,6 @@ class AppController(QObject):
         self.timers.set_paused(not self.ws.is_connected)
 
     def recent_workspaces(self) -> list[str]:
-        from .config import AppSettings
-
         return [path for path in AppSettings().recent_workspaces() if Path(path).is_dir()]
 
     # -- connection --------------------------------------------------------
@@ -164,6 +169,9 @@ class AppController(QObject):
         was_active = self.ws.state in (WsService.CONNECTED, WsService.CONNECTING, WsService.RECONNECTING)
         self.settings.connection = settings
         self.workspace.save_settings()
+        app_settings = AppSettings()
+        app_settings.set_default_connection(settings.to_dict())
+        app_settings.sync()
         self.settingsChanged.emit()
         self.log_system(f"更新目标地址: {settings.url}")
         if was_active:
