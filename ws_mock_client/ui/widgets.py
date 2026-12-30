@@ -11,6 +11,8 @@ STATE_COLORS = {
     "CONNECTING": "#f2b134",
     "CONNECTED": "#2ecc71",
     "RECONNECTING": "#e67e22",
+    "LISTENING": "#2ecc71",
+    "STOPPED": "#9aa0a6",
 }
 
 STATE_TEXT = {
@@ -18,6 +20,8 @@ STATE_TEXT = {
     "CONNECTING": "连接中",
     "CONNECTED": "已连接",
     "RECONNECTING": "重连中",
+    "LISTENING": "监听中",
+    "STOPPED": "已停止",
 }
 
 
